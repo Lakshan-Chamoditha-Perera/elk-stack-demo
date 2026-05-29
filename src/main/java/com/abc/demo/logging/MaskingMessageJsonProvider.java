@@ -6,26 +6,58 @@ import net.logstash.logback.composite.JsonWritingUtils;
 import net.logstash.logback.composite.loggingevent.MessageJsonProvider;
 
 import java.io.IOException;
-import java.util.regex.Pattern;
 
+/**
+ * Custom Logstash JSON message provider that masks sensitive field values
+ * before they are written into the JSON log event sent to Logstash.
+ *
+ * <p>{@code LogstashEncoder} serialises log events directly from the raw
+ * {@link ILoggingEvent} — it bypasses Logback's {@code PatternLayout} entirely,
+ * so the {@code %maskedMsg} converter ({@link AccountMaskingConverter}) never runs
+ * for JSON appenders. This class fills that gap by intercepting the {@code message}
+ * field at the JSON-writing stage.
+ *
+ * <h3>Registration in logback-spring.xml</h3>
+ * Plugged into the {@code LOGSTASH} appender via {@code LoggingEventCompositeJsonEncoder}
+ * in place of the default {@code <message/>} provider:
+ * <pre>
+ *     &lt;encoder class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder"&gt;
+ *         &lt;providers&gt;
+ *             ...
+ *             &lt;message class="com.abc.demo.logging.MaskingMessageJsonProvider"/&gt;
+ *             ...
+ *         &lt;/providers&gt;
+ *     &lt;/encoder&gt;
+ * </pre>
+ *
+ * <h3>Masking toggle</h3>
+ * Reads the {@code MASK_ENABLED} property from the Logback context, bound to
+ * {@code logging.mask.enabled} in {@code application.properties}:
+ * <ul>
+ *   <li>{@code true}  — sensitive values are masked before the JSON field is written</li>
+ *   <li>{@code false} — the raw message is written as-is (local debug mode)</li>
+ * </ul>
+ *
+ * <h3>Masking logic</h3>
+ * All masking rules are centralised in {@link SensitiveDataMasker}.
+ * To add a new sensitive field, update that class — this provider needs no changes.
+ */
 public class MaskingMessageJsonProvider extends MessageJsonProvider {
 
-    // Groups: (1) field label+equals  (2) optional opening quote  (3) digits  (4) optional closing quote
-    // Handles both  accountNumber=4001123456789010  and  accountNumber='4001123456789010'
-    private static final Pattern SENSITIVE = Pattern.compile("(accountNumber=|cardNumber=)('?)(\\d+)('?)");
-
+    /**
+     * Writes the {@code message} field to the JSON output.
+     * If masking is enabled, sensitive values are replaced before writing.
+     *
+     * @param generator the Jackson {@link JsonGenerator} writing the JSON event
+     * @param event     the current log event
+     * @throws IOException if the JSON generator encounters a write error
+     */
     @Override
     public void writeTo(JsonGenerator generator, ILoggingEvent event) throws IOException {
         String msg = event.getFormattedMessage();
 
         if ("true".equalsIgnoreCase(getContext().getProperty("MASK_ENABLED"))) {
-            msg = SENSITIVE.matcher(msg).replaceAll(m -> {
-                String num = m.group(3);
-                String masked = num.length() <= 4
-                        ? "*".repeat(num.length())
-                        : "*".repeat(num.length() - 4) + num.substring(num.length() - 4);
-                return m.group(1) + m.group(2) + masked + m.group(4);
-            });
+            msg = SensitiveDataMasker.mask(msg);
         }
 
         JsonWritingUtils.writeStringField(generator, getFieldName(), msg);
