@@ -7,7 +7,9 @@ import java.util.regex.Pattern;
 
 public class AccountMaskingConverter extends ClassicConverter {
 
-    private static final Pattern SENSITIVE = Pattern.compile("(accountNumber=|cardNumber=)(\\d+)");
+    // Groups: (1) field label+equals  (2) optional opening quote  (3) digits  (4) optional closing quote
+    // Handles both  accountNumber=4001123456789010  and  accountNumber='4001123456789010'
+    private static final Pattern SENSITIVE = Pattern.compile("(accountNumber=|cardNumber=)('?)(\\d+)('?)");
 
     @Override
     public String convert(ILoggingEvent event) {
@@ -16,12 +18,11 @@ public class AccountMaskingConverter extends ClassicConverter {
             return msg;
         }
         return SENSITIVE.matcher(msg).replaceAll(m -> {
-            String accountNumber = m.group(2);
-            if (accountNumber.length() <= 4) {
-                return m.group(1) + "*".repeat(accountNumber.length());
-            }
-            String masked = "*".repeat(accountNumber.length() - 4) + accountNumber.substring(accountNumber.length() - 4);
-            return m.group(1) + masked;
+            String num = m.group(3);
+            String masked = num.length() <= 4
+                    ? "*".repeat(num.length())
+                    : "*".repeat(num.length() - 4) + num.substring(num.length() - 4);
+            return m.group(1) + m.group(2) + masked + m.group(4);
         });
     }
 }
