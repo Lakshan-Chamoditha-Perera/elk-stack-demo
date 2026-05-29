@@ -33,7 +33,7 @@ public class UserController {
             return ResponseEntity.ok(List.of());
         }
 
-        log.debug("Preparing response with {} user(s)", users.size());
+        log.debug("Preparing response with {} user(s): {}", users.size(), users);
         log.info("RESPONSE | GET /api/users | {} user(s) returned", users.size());
         return ResponseEntity.ok(users);
     }
@@ -52,9 +52,12 @@ public class UserController {
 
         return customerRepository.findById(id)
                 .map(user -> {
-                    log.debug("User record found: id={}, name={}", user.getId(), user.getName());
-                    log.info("RESPONSE | GET /api/users/{} | User: name={}, accountNumber={}, cardNumber={}, expirationDate={}, role={}",
-                            id, user.getName(), user.getAccountNumber(), user.getCardNumber(), user.getExpirationDate(), user.getRole());
+                    log.debug("User record found: id={}, name={}, email={}, role={}, accountNumber={}, cardNumber={}, expirationDate={}",
+                            user.getId(), user.getName(), user.getEmail(), user.getRole(),
+                            user.getAccountNumber(), user.getCardNumber(), user.getExpirationDate());
+                    log.info("RESPONSE | GET /api/users/{} | id={}, name={}, email={}, role={}, accountNumber={}, cardNumber={}, expirationDate={}",
+                            id, user.getId(), user.getName(), user.getEmail(), user.getRole(),
+                            user.getAccountNumber(), user.getCardNumber(), user.getExpirationDate());
                     return ResponseEntity.ok(user);
                 })
                 .orElseGet(() -> {
@@ -65,7 +68,9 @@ public class UserController {
 
     @PostMapping
     public ResponseEntity<CustomerDto> createUser(@RequestBody CustomerDto body) {
-        log.info("REQUEST RECEIVED | POST /api/users | name={}, email={}, role={}", body.getName(), body.getEmail(), body.getRole());
+        log.info("REQUEST RECEIVED | POST /api/users | name={}, email={}, role={}, accountNumber={}, cardNumber={}, expirationDate={}",
+                body.getName(), body.getEmail(), body.getRole(),
+                body.getAccountNumber(), body.getCardNumber(), body.getExpirationDate());
         log.debug("Validating request body fields");
 
         if (body.getName() == null || body.getName().isBlank()) {
@@ -114,7 +119,9 @@ public class UserController {
 
     @PutMapping("/{id}")
     public ResponseEntity<CustomerDto> updateUser(@PathVariable Long id, @RequestBody CustomerDto body) {
-        log.info("REQUEST RECEIVED | PUT /api/users/{} | name={}, email={}", id, body.getName(), body.getEmail());
+        log.info("REQUEST RECEIVED | PUT /api/users/{} | name={}, email={}, role={}, accountNumber={}, cardNumber={}, expirationDate={}",
+                id, body.getName(), body.getEmail(), body.getRole(),
+                body.getAccountNumber(), body.getCardNumber(), body.getExpirationDate());
         log.debug("Validating path variable — id: {}", id);
 
         if (id <= 0) {
@@ -163,10 +170,12 @@ public class UserController {
             return ResponseEntity.notFound().build();
         }
 
-        log.debug("User id {} found — accountNumber: {}, cardNumber: {}, proceeding with deletion",
-                id, target.getAccountNumber(), target.getCardNumber());
-        log.info("USER DELETED | DELETE /api/users/{} | name={}, accountNumber={}, cardNumber={}, expirationDate={} | Operation successful",
-                id, target.getName(), target.getAccountNumber(), target.getCardNumber(), target.getExpirationDate());
+        log.debug("User id {} found — id={}, name={}, email={}, role={}, accountNumber={}, cardNumber={}, expirationDate={} — proceeding with deletion",
+                id, target.getId(), target.getName(), target.getEmail(), target.getRole(),
+                target.getAccountNumber(), target.getCardNumber(), target.getExpirationDate());
+        log.info("USER DELETED | DELETE /api/users/{} | id={}, name={}, email={}, role={}, accountNumber={}, cardNumber={}, expirationDate={} | Operation successful",
+                id, target.getId(), target.getName(), target.getEmail(), target.getRole(),
+                target.getAccountNumber(), target.getCardNumber(), target.getExpirationDate());
 
         return ResponseEntity.noContent().build();
     }

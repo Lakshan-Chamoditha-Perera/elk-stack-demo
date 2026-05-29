@@ -38,4 +38,17 @@ public class CustomerDto {
     public void setAccountNumber(String accountNumber)   { this.accountNumber = accountNumber; }
     public void setCardNumber(String cardNumber)         { this.cardNumber = cardNumber; }
     public void setExpirationDate(String expirationDate) { this.expirationDate = expirationDate; }
+
+    @Override
+    public String toString() {
+        return "CustomerDto{" +
+            "id=" + id +
+            ", name='" + name + '\'' +
+            ", email='" + email + '\'' +
+            ", role='" + role + '\'' +
+            ", accountNumber='" + accountNumber + '\'' +
+            ", cardNumber='" + cardNumber + '\'' +
+            ", expirationDate='" + expirationDate + '\'' +
+            '}';
+    }
 }
