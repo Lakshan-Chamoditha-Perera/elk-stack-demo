@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    logback-spring.xml — must be named this (not logback.xml) so that
+    <springProperty> tags can read values from application.properties at startup.
+-->
+<configuration>
+
+    <!--
+        PROPERTIES
+        Pull values from application.properties into the Logback context so
+        appenders and converters can reference them as ${VAR} or getContext().getProperty("VAR").
+    -->
+
+    <!-- Logstash TCP destination — set in application.properties -->
+    <springProperty scope="context" name="LOGSTASH_HOST" source="logstash.host"/>
+    <springProperty scope="context" name="LOGSTASH_PORT" source="logstash.port"/>
+
+    <!--
+        Masking toggle — read by AccountMaskingConverter at log time.
+        true  → account numbers are masked in console output  (e.g. ************9010)
+        false → raw values are printed, useful during local debugging
+        Default is true so masking is always on unless explicitly disabled.
+    -->
+    <springProperty scope="context" name="MASK_ENABLED" source="logging.mask.enabled" defaultValue="true"/>
+
+    <!--
+        CUSTOM CONVERTER
+        Registers AccountMaskingConverter as the %maskedMsg conversion word.
+        Any appender pattern that uses %maskedMsg instead of %msg will have
+        account numbers masked according to the MASK_ENABLED flag above.
+    -->
+    <conversionRule conversionWord="maskedMsg" converterClass="com.abc.demo.logging.AccountMaskingConverter"/>
+
+    <!-- ══════════════════════════════════════════
+         APPENDERS
+         ══════════════════════════════════════════ -->
+
+    <!--
+        CONSOLE
+        Writes human-readable log lines to stdout.
+        Uses %maskedMsg so account numbers are masked before being printed.
+        Pattern breakdown:
+          %d{...}      — timestamp
+          [%thread]    — thread name
+          %-5level     — log level, left-padded to 5 chars
+          %logger{36}  — logger class name, truncated to 36 chars
+          %maskedMsg   — masked log message (see conversionRule above)
+    -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %maskedMsg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!--
+        LOGSTASH
+        Streams JSON-formatted log events to Logstash over a persistent TCP connection.
+        LogstashEncoder serializes each event as a JSON object with standard ELK fields
+        (@timestamp, level, logger_name, message, thread_name, stack_trace, etc.).
+        Note: LogstashEncoder sends the raw message — masking for this output should
+        be handled on the Logstash pipeline side using a mutate/gsub filter.
+        keepAliveDuration — sends TCP keep-alive pings every 5 minutes to hold the connection.
+        reconnectionDelay — waits 10 seconds before retrying after a dropped connection.
+    -->
+    <appender name="LOGSTASH" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
+        <destination>${LOGSTASH_HOST}:${LOGSTASH_PORT}</destination>
+        <encoder class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder">
+            <providers>
+                <timestamp/>
+                <version/>
+                <message class="com.abc.demo.logging.MaskingMessageJsonProvider"/>
+                <loggerName/>
+                <threadName/>
+                <logLevel/>
+                <logLevelValue/>
+                <stackTrace/>
+                <mdc/>
+                <logstashMarkers/>
+                <arguments/>
+            </providers>
+        </encoder>
+        <keepAliveDuration>5 minutes</keepAliveDuration>
+        <reconnectionDelay>10 second</reconnectionDelay>
+    </appender>
+
+    <!-- ══════════════════════════════════════════
+         LOG LEVELS
+         ══════════════════════════════════════════ -->
+
+    <!--
+        Application logger — covers all classes under com.abc.demo.
+        Level DEBUG means debug, info, warn, and error logs are all captured.
+        additivity="false" prevents these events from also being handled by
+        the root logger, which would cause duplicate log entries.
+    -->
+    <logger name="com.abc.demo" level="DEBUG" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="LOGSTASH"/>
+    </logger>
+
+    <!--
+        Root logger — catches everything not matched by a more specific logger
+        (Spring internals, Hibernate, third-party libraries, etc.).
+        Level INFO suppresses verbose DEBUG output from those frameworks.
+    -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="LOGSTASH"/>
+    </root>
+
+</configuration>
