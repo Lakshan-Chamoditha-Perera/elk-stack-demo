@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Logback configuration for the test classpath.
+    Logback finds logback-test.xml before logback-spring.xml, so the
+    Logstash TCP appender is never started during tests — preventing
+    connection-retry loops from blocking JVM shutdown.
+-->
+<configuration>
+
+    <property name="MASK_ENABLED" value="true"/>
+
+    <conversionRule conversionWord="maskedMsg"
+                    converterClass="com.abc.demo.logging.AccountMaskingConverter"/>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss} %-5level %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <root level="WARN">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+
+</configuration>
